@@ -340,6 +340,7 @@ $('snd').onclick=()=>{snd=!snd;$('snd').textContent=snd?'🔊 音 ON':'🔇 音 
 /* データ（ローカル＋jsonbin.io） */
 const LK='xmas-lottery-slot-v1',CK='xmas-cfg';
 let P=[],rev=0,CFG={},lastCheckinId=null;
+let lastSpin=null,playedSpinTs=0;
 try{CFG=JSON.parse(localStorage.getItem(CK)||'{}')}catch(e){}
 const sortP=()=>P.sort((a,b)=>(a.order||9999)-(b.order||9999)||a.id-b.id);
 function sample(){
@@ -359,13 +360,25 @@ function persist(){
 }
 async function push(){
   if(!online())return;
-  try{const r=await fetch(url(),{method:'PUT',headers:{'X-Master-Key':CFG.key,'Content-Type':'application/json'},body:JSON.stringify({rev,p:P})});setSync(r.ok?'● 本社／管理：送信済み':'送信エラー '+r.status)}catch(e){setSync('送信エラー（通信不可）')}
+  try{const r=await fetch(url(),{method:'PUT',headers:{'X-Master-Key':CFG.key,'Content-Type':'application/json'},body:JSON.stringify({rev,p:P,lastSpin})});setSync(r.ok?'● 本社／管理：送信済み':'送信エラー '+r.status)}catch(e){setSync('送信エラー（通信不可）')}
 }
 async function pull(){
   if(!online()||CFG.role!=='viewer')return;
-  try{const r=await fetch(url()+'/latest',{headers:{'X-Access-Key':CFG.key,'X-Master-Key':CFG.key}});if(!r.ok){setSync('受信エラー '+r.status);return}const j=(await r.json()).record;if(j&&j.p&&j.rev!==rev){P=j.p;rev=j.rev;render()}setSync('● 閲覧：受信中')}catch(e){setSync('受信エラー（通信不可）')}
+  try{
+    const r=await fetch(url()+'/latest',{headers:{'X-Access-Key':CFG.key,'X-Master-Key':CFG.key}});
+    if(!r.ok){setSync('受信エラー '+r.status);return}
+    const j=(await r.json()).record;
+    if(j&&j.p){
+      if(j.rev!==rev){P=j.p;rev=j.rev;render()}
+      if(j.lastSpin&&j.lastSpin.ts&&j.lastSpin.ts>playedSpinTs&&st==='idle'){
+        playedSpinTs=j.lastSpin.ts;
+        playRemoteSpin(j.lastSpin);
+      }
+    }
+    setSync('● 閲覧：受信中');
+  }catch(e){setSync('受信エラー（通信不可）')}
 }
-setInterval(pull,6000);
+setInterval(pull,2500);
 
 /* 完全順列ロジック */
 const left=()=>P.filter(p=>!p.won);
@@ -443,8 +456,25 @@ function spin(){
   const [col,letStr]=code.split('-');
   res={id:d.id,name:d.name,code,col,let:letStr};
 
-  const cIdx=COLS.indexOf(col);
-  const lIdx=LETTERS.indexOf(letStr);
+  if(online()&&CFG.role!=='viewer'){
+    lastSpin={id:d.id,name:d.name,code,col,let:letStr,ts:Date.now()};
+    playedSpinTs=lastSpin.ts;
+    clearTimeout(pt);
+    push();
+  }
+
+  startSlotAnim(res);
+}
+
+function playRemoteSpin(sp){
+  ac();
+  res={id:sp.id,name:sp.name,code:sp.code,col:sp.col,let:sp.let};
+  startSlotAnim(res);
+}
+
+function startSlotAnim(r){
+  const cIdx=COLS.indexOf(r.col);
+  const lIdx=LETTERS.indexOf(r.let);
   s1=p1%COLS.length;s2=p2%LETTERS.length;
   e1=Math.floor(s1/COLS.length)*COLS.length+COLS.length*6+cIdx;
   e2=Math.floor(s2/LETTERS.length)*LETTERS.length+LETTERS.length*4+lIdx;
@@ -456,7 +486,7 @@ function spin(){
   pill.style.background='rgba(255,255,255,.07)';pill.style.color='#cfd8d4';
   $('go').disabled=true;
   st='spin';sStart();
-  say(`${d.name} さんのスロット回転中…`);
+  say(`${r.name} さんのスロット回転中…`);
 }
 
 function finish(){
