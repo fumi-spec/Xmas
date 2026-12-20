@@ -55,13 +55,63 @@ nav button.on{color:var(--gold);border-top-color:var(--gold)}
 .queue li span{width:28px;color:var(--gold);font-weight:800;text-align:right}
 .stagewrap{min-height:0;display:flex;align-items:center;justify-content:center;padding:4px}
 
-/* カジノ・デジタルスロット筐体 */
+/* カジノ・デジタルスロット筐体＋右横レバー */
+.slot-assembly{
+  display:flex;align-items:center;justify-content:center;gap:0;
+  width:100%;max-width:860px;
+}
 .slot-machine{
-  width:100%;max-width:780px;border-radius:26px;padding:20px 22px 24px;
+  flex:1;min-width:0;max-width:780px;border-radius:26px;padding:20px 22px 24px;
   background:linear-gradient(160deg,#1f3b34,#0e1f1b 55%,#091411);
   border:3px solid var(--gold);
   box-shadow:0 24px 60px rgba(0,0,0,.65),0 0 36px rgba(240,194,75,.18),inset 0 2px 0 rgba(255,255,255,.15);
   position:relative;overflow:hidden;transition:box-shadow .25s;
+}
+.lever-box{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:8px 4px 8px 0;cursor:pointer;user-select:none;touch-action:manipulation;
+  background:none;border:0;outline:none;flex-shrink:0;
+}
+.lever-box:disabled{opacity:.42;cursor:not-allowed}
+.lever-mount{
+  position:relative;width:58px;height:210px;display:flex;align-items:center;
+}
+.lever-base{
+  width:24px;height:94px;border-radius:0 12px 12px 0;
+  background:linear-gradient(180deg,#5f6f6a,#263430,#141d1b);
+  border:2px solid var(--gold);border-left:0;
+  box-shadow:4px 8px 18px rgba(0,0,0,.6);
+}
+.lever-arm-wrap{
+  position:absolute;left:12px;bottom:50%;width:12px;height:112px;
+  transform-origin:center bottom;
+  transition:transform .28s cubic-bezier(.34,1.56,.64,1);
+}
+.lever-box.pulled .lever-arm-wrap{
+  transform:rotate(112deg) scaleY(.72);
+  transition:transform .14s cubic-bezier(.4,0,1,1);
+}
+.lever-shaft{
+  position:absolute;left:0;bottom:0;width:12px;height:100%;border-radius:6px;
+  background:linear-gradient(90deg,#6b7280,#f3f4f6 45%,#9ca3af 75%,#374151);
+  box-shadow:0 4px 12px rgba(0,0,0,.5);
+}
+.lever-knob{
+  position:absolute;left:50%;top:-26px;transform:translateX(-50%);
+  width:46px;height:46px;border-radius:50%;
+  background:radial-gradient(circle at 32% 30%,#ffb3b5 0%,#e5484d 38%,#8f1d21 100%);
+  border:2px solid #ffe5e6;
+  box-shadow:0 8px 20px rgba(0,0,0,.65),0 0 18px rgba(229,72,77,.55);
+  transition:transform .12s,box-shadow .18s;
+}
+.lever-box:not(:disabled):hover .lever-knob{
+  box-shadow:0 8px 24px rgba(0,0,0,.7),0 0 28px rgba(246,224,94,.85);
+}
+.lever-label{
+  margin-top:6px;font-size:.78rem;font-weight:900;letter-spacing:.1em;
+  color:var(--gold-bright);text-shadow:0 0 10px rgba(240,194,75,.6);
+  background:rgba(0,0,0,.45);border:1px solid rgba(240,194,75,.45);
+  padding:3px 9px;border-radius:999px;white-space:nowrap;
 }
 .slot-machine.jackpot{
   box-shadow:0 24px 70px rgba(0,0,0,.75),0 0 60px rgba(246,224,94,.75),inset 0 0 32px rgba(246,224,94,.35);
@@ -144,6 +194,9 @@ nav button.on{color:var(--gold);border-top-color:var(--gold)}
   .queue{display:none}
   .reel-window{height:180px}
   .reel-item{height:90px;font-size:2.8rem}
+  .lever-mount{width:46px;height:164px}
+  .lever-arm-wrap{height:88px}
+  .lever-knob{width:38px;height:38px;top:-22px}
   main{overflow:auto}.panel{height:auto}
 }
 
@@ -200,6 +253,7 @@ input,textarea,select{background:#0a1512;border:1px solid var(--ln);border-radiu
 <section id="lot" class="panel on"><div class="lot">
  <aside class="queue"><h3>順番</h3><ul id="q"></ul></aside>
  <div class="stagewrap">
+  <div class="slot-assembly">
   <div class="slot-machine" id="slot-machine">
    <div class="slot-flash" id="slot-flash"></div>
    <canvas id="confetti-canvas"></canvas>
@@ -223,6 +277,17 @@ input,textarea,select{background:#0a1512;border:1px solid var(--ln);border-radiu
    <div class="slot-footer">
     <div class="slot-result-pill" id="pill">? - ?</div>
    </div>
+  </div>
+  <button type="button" class="lever-box" id="lever" aria-label="スロットのレバーを引く">
+   <div class="lever-mount">
+    <div class="lever-base"></div>
+    <div class="lever-arm-wrap">
+     <div class="lever-shaft"></div>
+     <div class="lever-knob"></div>
+    </div>
+   </div>
+   <span class="lever-label">PULL</span>
+  </button>
   </div>
  </div>
  <div class="ctl">
@@ -522,6 +587,7 @@ function startSpinAnim(spinObj){
   pill.classList.remove('pop');pill.textContent='? - ?';
   pill.style.background='rgba(255,255,255,.07)';pill.style.color='#cfd8d4';
   $('go').disabled=true;
+  if($('lever'))$('lever').disabled=true;
   st='spin';sStart();
   say(`${res.name} さんのスロット回転中…`);
 }
@@ -530,6 +596,8 @@ function spin(){
   if(st!=='idle')return;
   const d=cur();if(!d)return;
   ac();
+  const lv=$('lever');
+  if(lv){lv.classList.add('pulled');setTimeout(()=>lv.classList.remove('pulled'),340)}
   const code=pickValid(d);
   const [col,letStr]=code.split('-');
   const ts=Date.now();
@@ -568,7 +636,7 @@ function next(){
 }
 
 $('go').onclick=spin;$('nx').onclick=next;$('m1x').onclick=next;
-
+if($('lever'))$('lever').onclick=spin;
 /* メインループ */
 function loop(now){
   const spd=st==='spin'?70:st==='stop'?90:260;
@@ -616,6 +684,7 @@ function render(){
   $('ord').textContent=d?(d.order?`${d.order}番目（${dn+(st==='done'?0:1)} / ${tot}）`:'順番未定'):(tot?'完了':'参加者なし');
   $('nm').textContent=d?`${d.name} さん`:(tot?'全員終了しました':'管理タブで登録');
   $('go').disabled=!d||st!=='idle';
+  if($('lever'))$('lever').disabled=!d||st!=='idle';
   $('q').innerHTML=P.slice(0,40).map(p=>`<li class="${n&&n.id===p.id&&st!=='done'?'now':''}" style="${p.won?'opacity:.4':''}"><span>${p.order||'-'}</span>${esc(p.name)}${p.won?' ✓':''}</li>`).join('');
   const un=P.filter(p=>!p.order);$('rc').textContent=`未受付：${un.length}人`;
   $('pp').innerHTML=un.length?un.map(p=>`<button data-id="${p.id}">${esc(p.name)}<br><small style="color:var(--gold)">タップして引く</small></button>`).join(''):'<p style="color:var(--mu)">全員の順番が決まっています。</p>';
