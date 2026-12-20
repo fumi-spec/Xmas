@@ -345,10 +345,16 @@ function sample(){
   return n.map((name,i)=>({id:i+1,name,order:0,own:COLS[Math.floor(i/10)]+'-'+LETTERS[i%10],won:''}));
 }
 function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j&&j.p){P=j.p;rev=j.rev||0;return}}catch(e){}P=sample();rev=0}
-const fbUrl=()=>{const u=(CFG.url||'').trim().replace(/\/+$/,'');return u?`${u}/xmas.json`:''};
+const fbUrl=()=>{
+  let u=(CFG.url||'').trim();
+  if(!u)return '';
+  u=u.replace(/\/+$/,'');
+  if(!/^https?:\/\//i.test(u))u='https://'+u;
+  return u.endsWith('.json')?u:`${u}/xmas.json`;
+};
 const online=()=>!!fbUrl();
 function setSync(t){$('sync').textContent=t}
-function statusText(){setSync(!online()?'オフライン（この端末のみ）':CFG.role==='viewer'?'● 閲覧：リアルタイム待機中':'● 本社／管理：送信モード')}
+function statusText(){setSync(!online()?'オフライン（この端末のみ）':CFG.role==='viewer'?'● 閲覧：リアルタイム待機中':'● 本社／管理：リアルタイム同期中')}
 let pt;
 function persist(){
   rev=Date.now();
@@ -359,7 +365,14 @@ async function push(){
   if(!online())return;
   try{
     const r=await fetch(fbUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({rev,p:P,lastSpin})});
-    setSync(r.ok?'● 本社／管理：送信済み':'送信エラー '+r.status);
+    if(r.ok){
+      setSync('● 本社／管理：送信済み');
+    }else if(r.status===401){
+      setSync('送信エラー 401（ルール確認）');
+      toast('Firebaseの「ルール」を read/write: true にして公開してください');
+    }else{
+      setSync('送信エラー '+r.status);
+    }
   }catch(e){setSync('送信エラー（通信不可）')}
 }
 function applyRemote(j){
@@ -374,7 +387,14 @@ async function pull(){
   if(!online())return;
   try{
     const r=await fetch(fbUrl());
-    if(!r.ok){setSync('受信エラー '+r.status);return}
+    if(!r.ok){
+      if(r.status===401){
+        setSync('受信エラー 401（ルール確認）');
+      }else{
+        setSync('受信エラー '+r.status);
+      }
+      return;
+    }
     const j=await r.json();
     if(j)applyRemote(j);
     setSync(CFG.role==='viewer'?'● 閲覧：リアルタイム同期中':'● 本社／管理：リアルタイム同期中');
