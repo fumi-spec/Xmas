@@ -228,7 +228,7 @@ const posAt=(el,D,s,e)=>{const u=Math.min(1,el/D);return u<1?s+(e-s)*easeOut(u):
 const flash=()=>{$('flash').classList.add('on');setTimeout(()=>$('flash').classList.remove('on'),160);flashV=4};
 function spawnConfetti(){conf=[];const cols=['#f6e05e','#ff9a9d','#7ee2b0','#fff6d9','#a47bff','#c4a5ff'];for(let i=0;i<80;i++)conf.push({x:cc.width/2,y:cc.height*.5,vx:(Math.random()-.5)*16,vy:-5-Math.random()*11,s:6+Math.random()*6,c:cols[i%6],r:Math.random()*3,vr:(Math.random()-.5)*.22})}
 function startSpinAnim(o){res=o;const ci=COLS.indexOf(o.col),li=LETTERS.indexOf(o.let);
- s1=p1%3;s2=p2%10;e1=3*7+ci;e2=10*4+li;tStart=performance.now();lastI1=lastI2=-1;locked1=false;conf=[];jack=false;
+ s1=p1%3;s2=p2%10;e1=ci-21;e2=li-40;tStart=performance.now();lastI1=lastI2=-1;locked1=false;conf=[];jack=false;
  setPill('? - ?','#1b0d33','#b79bff');$('go').disabled=true;canPull=false;st='spin';pullT=performance.now();sStart();say(`${o.name} さんのスロット回転中…`)}
 function spin(){if(st!=='idle')return;const d=cur();if(!d)return;ac();const code=pickValid(d),[col,l]=code.split('-'),ts=Date.now(),o={id:d.id,name:d.name,code,col,let:l,ts};
  lastSpin=o;playedSpinTs=ts;if(online()&&CFG.role!=='viewer')push();startSpinAnim(o)}
