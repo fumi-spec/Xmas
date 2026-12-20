@@ -302,8 +302,8 @@ input,textarea,select{background:#0a1512;border:1px solid var(--ln);border-radiu
     </div>
   </div>
   <div style="display:flex;gap:10px">
-    <button class="btn" id="m2undo" style="flex:1">間違えた（取り消す）</button>
-    <button class="btn pri" id="m2x" style="flex:1">OK</button>
+    <button class="btn" id="m2undo" style="flex:1;white-space:nowrap">取り消す</button>
+    <button class="btn pri" id="m2x" style="flex:1;white-space:nowrap">OK</button>
   </div>
 </div></div>
 <div id="toast"></div>
@@ -324,20 +324,42 @@ const bulbs=[];
 for(let i=0;i<16;i++){const b=document.createElement('div');b.className='bulb';bulbBox.appendChild(b);bulbs.push(b)}
 
 /* サウンド */
-let snd=true,AC=null;
+let snd=true,AC=null,rollTimer=null;
 function ac(){if(!snd)return null;if(!AC){const A=window.AudioContext||window.webkitAudioContext;if(A)AC=new A()}if(AC&&AC.state==='suspended')AC.resume();return AC}
 function tone(fs,{type='sine',d=.1,v=.12,gap=.08,to=0}={}){const c=ac();if(!c)return;fs.forEach((f,i)=>{const t=c.currentTime+i*gap,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.02)})}
-const sStart=()=>tone([320,480],{type:'triangle',d:.12,gap:.06,v:.12}),
+function noiseBurst(d=.05,v=.08,freq=2200,q=1.2){
+  const c=ac();if(!c)return;
+  const bufSize=Math.floor(c.sampleRate*d);
+  const buf=c.createBuffer(1,bufSize,c.sampleRate);
+  const data=buf.getChannelData(0);
+  for(let i=0;i<bufSize;i++)data[i]=Math.random()*2-1;
+  const src=c.createBufferSource();src.buffer=buf;
+  const flt=c.createBiquadFilter();flt.type='bandpass';flt.frequency.value=freq;flt.Q.value=q;
+  const g=c.createGain();const t=c.currentTime;
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+  src.connect(flt);flt.connect(g);g.connect(c.destination);src.start(t);src.stop(t+d+.01);
+}
+function startDrumRoll(){
+  stopDrumRoll();if(!snd)return;
+  let step=0;
+  rollTimer=setInterval(()=>{
+    step++;
+    const v=Math.min(.14,.045+step*.003);
+    noiseBurst(.045,v,1800+Math.random()*600,1.5);
+  },58);
+}
+function stopDrumRoll(){if(rollTimer){clearInterval(rollTimer);rollTimer=null}}
+const sStart=()=>tone([320,480,640],{type:'triangle',d:.11,gap:.05,v:.13}),
       sTick=()=>tone([860],{type:'triangle',d:.028,to:400,v:.055}),
-      sStop1=()=>tone([523,659,784],{type:'triangle',d:.16,gap:.05,v:.14}),
-      sFan=()=>tone([523,659,784,1047],{type:'triangle',d:.4,gap:.1,v:.16}),
+      sStop1=()=>{tone([523,659,784],{type:'triangle',d:.16,gap:.05,v:.15});startDrumRoll()},
+      sFan=()=>{stopDrumRoll();noiseBurst(.45,.11,5200,.7);tone([523,659,784,1047],{type:'triangle',d:.45,gap:.08,v:.18})},
+      sFlip=()=>noiseBurst(.09,.07,1400,1.0),
       sChime=()=>tone([587,880],{d:.25,v:.15});
-$('snd').onclick=()=>{snd=!snd;$('snd').textContent=snd?'🔊 音 ON':'🔇 音 OFF';if(snd)ac()};
+$('snd').onclick=()=>{snd=!snd;$('snd').textContent=snd?'🔊 音 ON':'🔇 音 OFF';if(!snd)stopDrumRoll();else ac()};
 
 /* データ（ローカル＋Firebase Realtime Database） */
 const LK='xmas-lottery-slot-v1',CK='xmas-fb-cfg';
-let P=[],rev=0,CFG={},lastCheckinId=null;
-let lastSpin=null,playedSpinTs=0,es=null;
+let P=[],rev=0,CFG={},lastSpin=null,playedSpinTs=0,lastCheckinId=null,es=null,pt=null;
 try{CFG=JSON.parse(localStorage.getItem(CK)||'{}')}catch(e){}
 const sortP=()=>P.sort((a,b)=>(a.order||9999)-(b.order||9999)||a.id-b.id);
 function sample(){
@@ -345,17 +367,10 @@ function sample(){
   return n.map((name,i)=>({id:i+1,name,order:0,own:COLS[Math.floor(i/10)]+'-'+LETTERS[i%10],won:''}));
 }
 function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j&&j.p){P=j.p;rev=j.rev||0;return}}catch(e){}P=sample();rev=0}
-const fbUrl=()=>{
-  let u=(CFG.url||'').trim();
-  if(!u)return '';
-  u=u.replace(/\/+$/,'');
-  if(!/^https?:\/\//i.test(u))u='https://'+u;
-  return u.endsWith('.json')?u:`${u}/xmas.json`;
-};
+const fbUrl=()=>{const b=(CFG.url||'').trim().replace(/\/+$/,'');return b?`${b}/xmas.json`:''};
 const online=()=>!!fbUrl();
 function setSync(t){$('sync').textContent=t}
-function statusText(){setSync(!online()?'オフライン（この端末のみ）':CFG.role==='viewer'?'● 閲覧：リアルタイム待機中':'● 本社／管理：リアルタイム同期中')}
-let pt;
+function statusText(){setSync(!online()?'● オフライン（この端末のみ）':CFG.role==='viewer'?'● 閲覧：リアルタイム同期中':'● 本社／管理：リアルタイム同期中')}
 function persist(){
   rev=Date.now();
   try{localStorage.setItem(LK,JSON.stringify({rev,p:P}))}catch(e){}
@@ -364,7 +379,11 @@ function persist(){
 async function push(){
   if(!online())return;
   try{
-    const r=await fetch(fbUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({rev,p:P,lastSpin})});
+    const r=await fetch(fbUrl(),{
+      method:'PUT',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({rev,p:P,lastSpin})
+    });
     if(r.ok){
       setSync('● 本社／管理：送信済み');
     }else if(r.status===401){
@@ -537,6 +556,7 @@ function finish(){
 }
 
 function next(){
+  stopDrumRoll();
   $('m1').classList.remove('on');
   st='idle';res=null;conf=[];
   slotEl.classList.remove('jackpot');
@@ -607,11 +627,11 @@ function render(){
 $('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('nav button,.panel').forEach(el=>el.classList.remove('on'));b.classList.add('on');$(b.dataset.t).classList.add('on');if(b.dataset.t==='lot')setTimeout(()=>{fitCC();applyPos()},0);render()};
 $('pp').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=P.find(q=>q.id==b.dataset.id);if(!p||p.order)return;
   const used=new Set(P.map(q=>q.order).filter(Boolean)),av=[];for(let i=1;i<=P.length;i++)if(!used.has(i))av.push(i);if(!av.length)return;
-  p.order=av[Math.floor(Math.random()*av.length)];lastCheckinId=p.id;persist();sChime();
+  p.order=av[Math.floor(Math.random()*av.length)];lastCheckinId=p.id;persist();sFlip();
   $('m2n').textContent=`${p.name} さん`;$('m2o').textContent=p.order;
   const card=$('pcard');card.classList.remove('flipped');
   $('m2').classList.add('on');
-  setTimeout(()=>card.classList.add('flipped'),80);
+  setTimeout(()=>{card.classList.add('flipped');sChime()},80);
   render()};
 $('m2x').onclick=()=>{$('m2').classList.remove('on');lastCheckinId=null};
 $('m2undo').onclick=()=>{if(lastCheckinId!=null){const p=P.find(q=>q.id===lastCheckinId);if(p){p.order=0;persist();toast(`${p.name} さんの受付を取り消しました`)}lastCheckinId=null}$('m2').classList.remove('on');render()};
