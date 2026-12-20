@@ -1,14 +1,109 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>クリスマス会 カジノ・デジタルスロット抽選</title>
-<style>
-:root{
-  --bg:#0b1714;--pn:#132621;--ln:#2c4a42;--tx:#f6f0df;--mu:#9bb3a8;
-  --gold:#f0c24b;--gold-bright:#fff2a6;--red:#e5484d;--green:#2f9e6b;
-  color-scheme:dark;
+.stagewrap{min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:6px 4px;perspective:1200px}
+
+/* カジノ・デジタルスロット筐体（3D立体デザイン）＋右横レバー */
+.slot-assembly{
+  display:flex;align-items:center;justify-content:center;gap:0;
+  width:100%;max-width:860px;
+  transform:rotateX(6deg);
+  transform-style:preserve-3d;
+  transition:transform .35s ease;
+}
+.slot-assembly:hover{
+  transform:rotateX(3deg);
+}
+.slot-machine{
+  flex:1;min-width:0;max-width:780px;border-radius:28px;padding:20px 24px 26px;
+  background:linear-gradient(165deg,#284c43 0%,#122823 38%,#0a1714 78%,#060f0d 100%);
+  border:3px solid #f0c24b;
+  border-bottom:10px solid #8c6a1a;
+  box-shadow:
+    0 28px 65px rgba(0,0,0,.78),
+    0 12px 0 rgba(12,24,20,.95),
+    0 0 42px rgba(240,194,75,.22),
+    inset 0 2px 1px rgba(255,255,255,.28),
+    inset 0 -6px 18px rgba(0,0,0,.65);
+  position:relative;overflow:hidden;transition:box-shadow .25s;
+}
+.slot-machine::after{
+  content:"";position:absolute;top:-40%;left:-25%;width:70%;height:180%;
+  background:linear-gradient(115deg,rgba(255,255,255,.11) 0%,rgba(255,255,255,.03) 40%,transparent 62%);
+  transform:rotate(12deg);pointer-events:none;z-index:6;
+}
+.lever-box{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:8px 2px 8px 0;cursor:pointer;user-select:none;touch-action:manipulation;
+  background:none;border:0;outline:none;flex-shrink:0;
+}
+.lever-box:disabled{opacity:.42;cursor:not-allowed}
+.lever-mount{
+  position:relative;width:54px;height:210px;display:flex;align-items:center;
+}
+.lever-base{
+  width:20px;height:96px;border-radius:0 12px 12px 0;
+  background:linear-gradient(180deg,#8d9e98 0%,#2c3b36 45%,#101715 100%);
+  border:2px solid #d4a638;border-left:0;
+  box-shadow:6px 10px 22px rgba(0,0,0,.7),inset -2px 0 6px rgba(255,255,255,.25);
+}
+.lever-arm-wrap{
+  position:absolute;left:10px;bottom:50%;width:10px;height:110px;
+  transform-origin:center bottom;
+  transition:transform .28s cubic-bezier(.34,1.56,.64,1);
+}
+.lever-box.pulled .lever-arm-wrap{
+  transform:rotate(112deg) scaleY(.72);
+  transition:transform .14s cubic-bezier(.4,0,1,1);
+}
+.lever-shaft{
+  position:absolute;left:0;bottom:0;width:10px;height:100%;border-radius:5px;
+  background:linear-gradient(90deg,#4b5563,#f9fafb 42%,#9ca3af 75%,#1f2937);
+  box-shadow:2px 6px 14px rgba(0,0,0,.6);
+}
+.lever-knob{
+  position:absolute;left:50%;top:-24px;transform:translateX(-50%);
+  width:42px;height:42px;border-radius:50%;
+  background:radial-gradient(circle at 30% 26%,#ffd6d8 0%,#e5484d 38%,#7a1418 100%);
+  border:2px solid rgba(255,240,240,.85);
+  box-shadow:0 10px 22px rgba(0,0,0,.72),0 0 20px rgba(229,72,77,.55);
+  transition:transform .12s,box-shadow .18s;
+}
+.lever-box:not(:disabled):hover .lever-knob{
+  box-shadow:0 10px 26px rgba(0,0,0,.75),0 0 30px rgba(246,224,94,.85);
+}
+.lever-label{
+  margin-top:4px;font-size:.7rem;font-weight:900;letter-spacing:.14em;
+  color:var(--gold-bright);text-shadow:0 0 10px rgba(240,194,75,.6);
+  background:rgba(0,0,0,.55);border:1px solid rgba(240,194,75,.45);
+  padding:2px 8px;border-radius:999px;white-space:nowrap;
+}
+/* 中央に独立配置するメインスピンボタン */
+.center-cta{
+  display:flex;justify-content:center;align-items:center;gap:12px;width:100%;
+}
+.spin-hero-btn{
+  min-width:260px;padding:15px 38px;border-radius:999px;
+  font-size:1.22rem;font-weight:900;letter-spacing:.08em;cursor:pointer;
+  border:2px solid #ffd4d6;color:#fff;
+  background:linear-gradient(180deg,#ff5c62 0%,#dc2f35 55%,#9e191e 100%);
+  box-shadow:
+    0 8px 0 #661013,
+    0 16px 32px rgba(0,0,0,.6),
+    0 0 28px rgba(229,72,77,.45),
+    inset 0 2px 1px rgba(255,255,255,.4);
+  transition:transform .08s,box-shadow .08s,filter .15s;
+}
+.spin-hero-btn:hover:not(:disabled){filter:brightness(1.08)}
+.spin-hero-btn:active:not(:disabled){
+  transform:translateY(5px);
+  box-shadow:0 3px 0 #661013,0 8px 18px rgba(0,0,0,.55);
+}
+.spin-hero-btn:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.3)}
+.spin-hero-btn.gold-hero{
+  background:linear-gradient(180deg,#fff08a 0%,#e6b432 55%,#b88414 100%);
+  border-color:#fff8cc;color:#241a00;
+  box-shadow:0 8px 0 #705008,0 16px 32px rgba(0,0,0,.6),0 0 28px rgba(246,224,94,.45),inset 0 2px 1px rgba(255,255,255,.65);
+}
+.spin-hero-btn.gold-hero:active:not(:disabled){
+  box-shadow:0 3px 0 #705008,0 8px 18px rgba(0,0,0,.55);
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{
@@ -289,6 +384,10 @@ input,textarea,select{background:#0a1512;border:1px solid var(--ln);border-radiu
    <span class="lever-label">PULL</span>
   </button>
   </div>
+  <div class="center-cta">
+   <button class="spin-hero-btn" id="go">🎰 スロットを回す</button>
+   <button class="spin-hero-btn gold-hero" id="nx" style="display:none">次へ進む ▶</button>
+  </div>
  </div>
  <div class="ctl">
   <div class="who"><small id="ord"></small><b id="nm"></b></div>
@@ -298,8 +397,6 @@ input,textarea,select{background:#0a1512;border:1px solid var(--ln);border-radiu
    <span id="r1" style="color:#7ee2b0"></span>
    <span id="r2" style="color:#ffe17a"></span>
   </div>
-  <button class="btn pri" id="go">スロットを回す</button>
-  <button class="btn gold" id="nx" style="display:none">次へ</button>
  </div>
 </div></section>
 
