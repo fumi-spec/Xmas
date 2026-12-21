@@ -141,8 +141,8 @@ input.dup{border-color:var(--err);background:#ff5f6d22;color:#ffd1d5}
 (()=>{
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const COLS=['赤','緑','金'],LETTERS=[...'ABCDEFGHIJ'];
-const FAKE_COLS=['赤','緑','金','紫'],FAKE_LETTERS=[...'ABCDEFGHIJZ'];
+const COLS=['赤','緑','金'],LETTERS=[...'ABCDEFGHIJKLM'];
+const FAKE_COLS=['赤','緑','金','紫'],FAKE_LETTERS=[...'ABCDEFGHIJKLMZ'];
 const CM={'赤':['#e5484d','#ff9a9d','#fff'],'緑':['#2f9e6b','#7ee2b0','#fff'],'金':['#d9a520','#ffe17a','#241a00'],'紫':['#8b5cf6','#d8b4fe','#fff']};
 const chip=c=>{const m=CM[c[0]]||CM['金'];return `<span class="gift" style="background:${m[0]};color:${m[2]}">${esc(c)}</span>`};
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2800)}
@@ -175,6 +175,12 @@ try{CFG=JSON.parse(localStorage.getItem(CK)||'{}')}catch(e){}
 const nn=t=>String(t||'').normalize('NFKC').replace(/[\s\u3000]+/g,'').replace(/さん$/,'').toUpperCase();
 const isBrad=p=>nn(p&&p.name)==='BRAD';
 const isKumi=p=>nn(p&&p.name)==='くみ';
+const isForbiddenPair=(drawer,giftCode)=>{
+  const gv=P.find(q=>q.own===giftCode);
+  if(!gv)return false;
+  if(drawer.id===gv.id)return true;
+  return (isBrad(drawer)&&isKumi(gv))||(isKumi(drawer)&&isBrad(gv));
+};
 const sortP=()=>P.sort((a,b)=>{
  const oa=a.order||9999,ob=b.order||9999;
  if(oa!==ob)return oa-ob;
@@ -212,8 +218,28 @@ function findDupOwns(){
 const left=()=>P.filter(p=>!p.won);
 const gifts=()=>{const w=new Set(P.map(p=>p.won).filter(Boolean));return P.map(p=>p.own).filter(g=>g&&!w.has(g))};
 const cur=()=>{sortP();return left()[0]||null};
-function feasible(ds,gs){if(ds.length!==gs.length)return false;const m={};const t=(i,seen)=>{for(const g of gs){if(g===ds[i].own||seen.has(g))continue;seen.add(g);if(m[g]===undefined||t(m[g],seen)){m[g]=i;return true}}return false};return ds.every((_,i)=>t(i,new Set()))}
-function pickValid(d){const ds=left().filter(p=>p.id!==d.id),gs=gifts();if(!gs.length)return null;const c=gs.filter(g=>g!==d.own&&feasible(ds,gs.filter(x=>x!==g)));return c.length?c[Math.floor(Math.random()*c.length)]:gs[0]}
+function feasible(ds,gs,strict=true){
+ if(ds.length!==gs.length)return false;
+ const m={};
+ const t=(i,seen)=>{
+  for(const g of gs){
+   if((strict?isForbiddenPair(ds[i],g):g===ds[i].own)||seen.has(g))continue;
+   seen.add(g);
+   if(m[g]===undefined||t(m[g],seen)){m[g]=i;return true}
+  }
+  return false;
+ };
+ return ds.every((_,i)=>t(i,new Set()));
+}
+function pickValid(d){
+ const ds=left().filter(p=>p.id!==d.id),gs=gifts();
+ if(!gs.length)return null;
+ // まず「自分自身」と「BRAD⇔くみ」の両方を除外して割り当て可能な候補を探す
+ let c=gs.filter(g=>!isForbiddenPair(d,g)&&feasible(ds,gs.filter(x=>x!==g),true));
+ // 万が一、極端な状況で候補が0件なら「自分自身除外」のみでフォールバック
+ if(!c.length)c=gs.filter(g=>g!==d.own&&feasible(ds,gs.filter(x=>x!==g),false));
+ return c.length?c[Math.floor(Math.random()*c.length)]:gs[0];
+}
 
 /* ---- background effects ---- */
 const bgc=$('bg'),bx=bgc.getContext('2d');
@@ -301,8 +327,13 @@ gl.addEventListener('pointermove',e=>{if(!R3)return;const r=gl.getBoundingClient
 let pat={id:'n',d2:4000},tl=[],tlIdx=0,fakeRevived=false,shake=0,zoom=0,zoomT=0,hype=0,beatT=null,beatMs=800;
 let st='idle',res=null,p1=0,p2=0,s1=0,s2=0,e1=0,e2=0,r1s=0,r2s=0,tStart=0,t1=0,locked1=false,lastI1=-1,lastI2=-1,conf=[];
 const PATS={n:{id:'n',d2:4000},slow:{id:'slow',d2:5800,k:.7},chance:{id:'chance',d2:5000,k:.8},fake:{id:'fake',d2:8000},prem:{id:'prem',d2:6200,k:.75}};
-// プレミアはBRADさん固定、ガセ演出（紫-Z→2秒ブラックアウト）はくみさん固定
-function rollPat(d){if(isBrad(d))return'prem';if(isKumi(d))return'fake';const r=Math.random()*100;return r<50?'n':r<80?'slow':'chance'}
+// プレミアは「BRADさんのプレゼントが当たった時」、ガセ（紫-Z→2秒ブラックアウト）は「くみさんのプレゼントが当たった時」
+function rollPat(giftCode){
+ const gv=P.find(q=>q.own===giftCode);
+ if(isBrad(gv))return'prem';
+ if(isKumi(gv))return'fake';
+ const r=Math.random()*100;return r<50?'n':r<80?'slow':'chance';
+}
 const rnd=a=>a[Math.random()*a.length|0],sm=t=>t*t*(3-2*t);
 const bn=()=>{}; // 文字煽りは出さない
 const SK=a=>{shake=Math.max(shake,a)},ZM=v=>{zoomT=v},HY=v=>{hype=v},vig=c=>{$('vig').className=c};
@@ -332,9 +363,11 @@ function pos1Fake(el){
  return u<1?r1s+(e1-r1s)*easeOut(u):e1+.05*Math.exp(-(el-7200)/110)*Math.sin((el-7200)/38);
 }
 function pos2(el){
+ const zIdx=FAKE_LETTERS.indexOf('Z');
+ const fakeTarget=zIdx-FAKE_LETTERS.length*4;
  if(pat.id==='fake'){
-  if(el<3600)return posAt(el,3600,s2,10-44);
-  if(el<6100)return 10-44;
+  if(el<3600)return posAt(el,3600,s2,fakeTarget);
+  if(el<6100)return fakeTarget;
   const u=Math.min(1,(el-6100)/1900);
   return u<1?r2s+(e2-r2s)*easeOut(u):e2+.05*Math.exp(-(el-8000)/110)*Math.sin((el-8000)/38);
  }
@@ -344,13 +377,13 @@ const D1=2100,AUTO=5000,say=t=>$('msg').textContent=t,easeOut=t=>1-Math.pow(1-t,
 const posAt=(el,D,s,e)=>{const u=Math.min(1,el/D);return u<1?s+(e-s)*easeOut(u):e+.05*Math.exp(-(el-D)/110)*Math.sin((el-D)/38)};
 const flash=()=>{$('flash').classList.add('on');setTimeout(()=>$('flash').classList.remove('on'),160);flashV=4};
 function spawnConfetti(){conf=[];const cols=['#f6e05e','#ff9a9d','#7ee2b0','#fff6d9','#a47bff','#c4a5ff'];for(let i=0;i<80;i++)conf.push({x:cc.width/2,y:cc.height*.5,vx:(Math.random()-.5)*16,vy:-5-Math.random()*11,s:6+Math.random()*6,c:cols[i%6],r:Math.random()*3,vr:(Math.random()-.5)*.22})}
-function startSpinAnim(o){res=o;const ci=COLS.indexOf(o.col),li=LETTERS.indexOf(o.let);
- s1=p1%3;s2=p2%10;e1=ci-21;e2=li-40;pat=PATS[o.pat]||PATS.n;fakeRevived=false;r1s=0;r2s=0;
+function startSpinAnim(o){res=o;const ci=COLS.indexOf(o.col),li=LETTERS.indexOf(o.let),llen=LETTERS.length;
+ s1=p1%COLS.length;s2=p2%llen;e1=ci-COLS.length*7;e2=li-llen*4;pat=PATS[o.pat]||PATS.n;fakeRevived=false;r1s=0;r2s=0;
  tl=mkTL(pat.id);tlIdx=0;hardHype();tStart=performance.now();lastI1=lastI2=-1;locked1=false;conf=[];jack=false;
  setPill('? - ?','#1b0d33','#b79bff');$('go').disabled=true;canPull=false;st='spin';pullT=performance.now();sStart();startRoll();say(`${o.name} さんのスロット回転中…`)}
 function spin(){if(st!=='idle')return;const d=cur();if(!d)return;
  const code=pickValid(d);if(!code){toast('⚠️ 残りのプレゼントがありません（管理タブで持参番号の重複を確認してください）');return}
- ac();const [col,l]=code.split('-'),ts=Date.now(),o={id:d.id,name:d.name,code,col,let:l,ts,pat:rollPat(d)};
+ ac();const [col,l]=code.split('-'),ts=Date.now(),o={id:d.id,name:d.name,code,col,let:l,ts,pat:rollPat(code)};
  lastSpin=o;playedSpinTs=ts;if(online()&&CFG.role!=='viewer')push();startSpinAnim(o)}
 const playRemote=o=>{if(o&&o.col&&o.let)startSpinAnim(o)};
 function finish(){const p=P.find(q=>q.id===res.id);if(p&&p.won!==res.code){p.won=res.code;persist()}
