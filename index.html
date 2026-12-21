@@ -321,11 +321,11 @@ const acts={
  shuf(){const o=P.map((_,i)=>i+1);for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}P.forEach((p,i)=>p.order=o[i])},
  seq(){sortP();P.forEach((p,i)=>p.order=i+1)},
  clr(){P.forEach(p=>p.order=0)},
- res(){P.forEach(p=>p.won='');st='idle';res=null},
- smp(){P=sample();st='idle';res=null}};
-document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const lab=b.textContent;
- if(b.dataset.c&&!b.dataset.ok){b.dataset.ok=1;b.textContent='もう一度押して実行';setTimeout(()=>{b.dataset.ok='';b.textContent=lab},3000);return}
- b.dataset.ok='';b.textContent=lab;acts[b.dataset.a]();persist();render();say('「スロットを回す」か、レバーを引いてください')});
+ res(){P.forEach(p=>p.won='');st='idle';res=null;conf=[];jack=false;stopRoll();stopWhir();setPill('? - ?','#1b0d33','#b79bff');$('m1').classList.remove('on')},
+ smp(){P=sample();st='idle';res=null;conf=[];jack=false;stopRoll();stopWhir();setPill('? - ?','#1b0d33','#b79bff');$('m1').classList.remove('on')}};
+document.querySelectorAll('[data-a]').forEach(b=>{const lab=b.textContent;b.onclick=()=>{
+ if(b.dataset.c&&!b.dataset.ok){b.dataset.ok=1;b.textContent='もう一度押して実行';clearTimeout(b._t);b._t=setTimeout(()=>{b.dataset.ok='';b.textContent=lab},3000);return}
+ clearTimeout(b._t);b.dataset.ok='';b.textContent=lab;acts[b.dataset.a]();persist();render();say('「スロットを回す」か、レバーを引いてください')}});
 $('cb').value=CFG.url||'';$('cr').value=CFG.role||'host';
 $('cs').onclick=()=>{CFG={url:$('cb').value.trim(),role:$('cr').value};localStorage.setItem(CK,JSON.stringify(CFG));statusText();if(online()){pull();startStream()}else stopStream();toast('保存しました')};
 $('cp').onclick=()=>{if(!online())return toast('Firebase Database URL を入力してください');rev=Date.now();push();toast('最新データを送信しました')};
