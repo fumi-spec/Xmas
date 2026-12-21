@@ -87,9 +87,9 @@ input.dup{border-color:#ff5c61;background:#3a1416;color:#ffd1d3}
   <div style="min-width:160px"><small>この端末の役割</small><select id="cr"><option value="host">本社／管理（送信）</option><option value="viewer">閲覧のみ（受信）</option></select></div></div>
   <div class="row"><button class="btn gold" id="cs">保存して接続</button><button class="btn" id="cp">今すぐ送信</button><button class="btn" id="cg">最新を受信</button></div></div>
  <div class="box"><h2>操作</h2>
-  <div class="row"><button class="btn gold" data-a="shuf">順番をランダム割当</button><button class="btn" data-a="clr" data-c="1">順番を未定に戻す</button><button class="btn" data-a="res" data-c="1">抽選結果をリセット</button><button class="btn" data-a="smp" data-c="1">サンプル30人に置き換え</button></div>
+  <div class="row"><button class="btn gold" data-a="shuf">順番をランダム割当</button><button class="btn" data-a="renum">順番を連番に整える</button><button class="btn" data-a="clr" data-c="1">順番を未定に戻す</button><button class="btn" data-a="res" data-c="1">抽選結果をリセット</button><button class="btn" data-a="smp" data-c="1">サンプル30人に置き換え</button></div>
   <small style="color:var(--mu)">参加者を追加（1行1人「名前,持参番号」例：山田 太郎,赤-A）</small><textarea id="imp" rows="3"></textarea><button class="btn pri" id="add" style="margin-top:8px">追加</button></div>
- <div class="box"><h2>参加者（送り主の確認はここだけ）</h2><div class="dup-warn" id="dup-warn"></div><div class="tw"><table><thead><tr><th>順番</th><th>参加者</th><th>持参番号</th><th>当選</th><th>誰のプレゼントが当たったか</th><th></th></tr></thead><tbody id="ab"></tbody></table></div></div>
+ <div class="box"><h2>参加者（送り主の確認はここだけ）</h2><div class="dup-warn" id="dup-warn"></div><div class="tw"><table><thead><tr><th>順番</th><th>移動</th><th>参加者</th><th>持参番号</th><th>当選</th><th>誰のプレゼントが当たったか</th><th></th></tr></thead><tbody id="ab"></tbody></table></div></div>
 </section>
 </main>
 <nav id="nav"><button class="on" data-t="lot">抽選</button><button data-t="rec">受付</button><button data-t="lst">一覧</button><button data-t="adm">管理</button></nav>
@@ -274,7 +274,7 @@ function render(){sortP();const tot=P.length,dn=P.filter(p=>p.won).length,rem=gi
  const dw=$('dup-warn');
  if(dk.length){dw.classList.add('on');dw.innerHTML='⚠️ 持参番号が重複しています（このままでは最後の1人が引けなくなる可能性があります）：<br>'+dk.map(k=>`・<b>${esc(k)}</b>（${dup[k].map(esc).join('、')}）`).join('<br>')}
  else{dw.classList.remove('on');dw.innerHTML=''}
- if(!document.activeElement||!document.activeElement.closest('#ab'))$('ab').innerHTML=P.map(p=>{const gv=p.won&&P.find(q=>q.own===p.won),isDup=dup[(p.own||'').trim()];return `<tr><td><input type="number" min="1" data-f="order" data-id="${p.id}" value="${p.order||''}" placeholder="未定"></td><td><input data-f="name" data-id="${p.id}" value="${esc(p.name)}" style="min-width:130px"></td><td><input class="${isDup?'dup':''}" data-f="own" data-id="${p.id}" value="${esc(p.own)}"></td><td>${p.won?chip(p.won):'-'}</td><td>${gv?esc(gv.name)+' さん':'-'}</td><td><button class="btn sm" data-del="${p.id}">削除</button></td></tr>`}).join('')}
+ if(!document.activeElement||!document.activeElement.closest('#ab'))$('ab').innerHTML=P.map((p,i)=>{const gv=p.won&&P.find(q=>q.own===p.won),isDup=dup[(p.own||'').trim()];return `<tr><td><input type="number" min="1" data-f="order" data-id="${p.id}" value="${p.order||''}" placeholder="未定"></td><td style="white-space:nowrap"><button class="btn sm" data-mv="-1" data-id="${p.id}" ${i===0?'disabled':''} aria-label="上へ移動">▲</button> <button class="btn sm" data-mv="1" data-id="${p.id}" ${i===P.length-1?'disabled':''} aria-label="下へ移動">▼</button></td><td><input data-f="name" data-id="${p.id}" value="${esc(p.name)}" style="min-width:130px"></td><td><input class="${isDup?'dup':''}" data-f="own" data-id="${p.id}" value="${esc(p.own)}"></td><td>${p.won?chip(p.won):'-'}</td><td>${gv?esc(gv.name)+' さん':'-'}</td><td><button class="btn sm" data-del="${p.id}">削除</button></td></tr>`}).join('')}
 
 $('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('nav button,.panel').forEach(el=>el.classList.remove('on'));b.classList.add('on');$(b.dataset.t).classList.add('on');if(b.dataset.t==='lot')setTimeout(fit,0);render()};
 $('pp').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=P.find(q=>q.id==b.dataset.id);if(!p||p.order)return;
@@ -284,12 +284,19 @@ $('pp').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=P.fi
 $('m2x').onclick=()=>{$('m2').classList.remove('on');lastCheckinId=null};
 $('m2undo').onclick=()=>{if(lastCheckinId!=null){const p=P.find(q=>q.id===lastCheckinId);if(p){p.order=0;persist();toast(`${p.name} さんの受付を取り消しました`)}lastCheckinId=null}$('m2').classList.remove('on');render()};
 $('ab').onchange=e=>{const t=e.target,p=P.find(q=>q.id==t.dataset.id);if(!p)return;const f=t.dataset.f,v=t.value.trim();if(f==='order')p.order=v?parseInt(v,10):0;else if(v){if(f==='own'&&P.some(q=>q.id!==p.id&&(q.own||'').trim()===v))toast(`⚠️ 持参番号「${v}」は他の人と重複しています！`);p[f]=v}persist();render()};
-$('ab').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;if(b.dataset.ok){P=P.filter(q=>q.id!=b.dataset.del);persist();render()}else{b.dataset.ok=1;b.textContent='もう一度押す';setTimeout(()=>{b.dataset.ok='';b.textContent='削除'},3000)}};
+$('ab').onclick=e=>{
+ const mv=e.target.closest('[data-mv]');
+ if(mv){sortP();const idx=P.findIndex(q=>q.id==mv.dataset.id),to=idx+Number(mv.dataset.mv);
+  if(idx>=0&&to>=0&&to<P.length){const a=P[idx],b=P[to];
+   if(a.order&&b.order){const tmp=a.order;a.order=b.order;b.order=tmp}
+   else{P[idx]=b;P[to]=a;P.forEach((p,i)=>p.order=i+1)}
+   persist();render()}return}
+ const b=e.target.closest('[data-del]');if(!b)return;if(b.dataset.ok){P=P.filter(q=>q.id!=b.dataset.del);persist();render()}else{b.dataset.ok=1;b.textContent='もう一度押す';setTimeout(()=>{b.dataset.ok='';b.textContent='削除'},3000)}};
 $('add').onclick=()=>{let id=P.reduce((m,p)=>Math.max(m,p.id),0);const add=[],dups=[];const existing=new Set(P.map(q=>(q.own||'').trim()));
  $('imp').value.split('\n').forEach(l=>{const [a,b]=l.split(/[,\t，、]/).map(s=>s&&s.trim());if(a&&b){if(existing.has(b))dups.push(b);existing.add(b);add.push({id:++id,name:a,order:0,own:b,won:''})}});
  if(!add.length)return toast('「名前,持参番号」の形式で入力してください');P.push(...add);persist();$('imp').value='';render();
  toast(dups.length?`⚠️ ${add.length}人を追加しました（重複：${[...new Set(dups)].join('、')}）`:`${add.length}人を追加しました`)};
-const acts={shuf(){const o=P.map((_,i)=>i+1);for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}P.forEach((p,i)=>p.order=o[i])},clr(){P.forEach(p=>p.order=0)},
+const acts={shuf(){const o=P.map((_,i)=>i+1);for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}P.forEach((p,i)=>p.order=o[i])},renum(){sortP();P.forEach((p,i)=>p.order=i+1)},clr(){P.forEach(p=>p.order=0)},
  res(){P.forEach(p=>p.won='');st='idle';res=null},smp(){P=sample();st='idle';res=null}};
 document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const lab=b.textContent;
  if(b.dataset.c&&!b.dataset.ok){b.dataset.ok=1;b.textContent='もう一度押して実行';setTimeout(()=>{b.dataset.ok='';b.textContent=lab},3000);return}
