@@ -90,7 +90,7 @@ input.dup{border-color:var(--err);background:#ff5f6d22;color:#ffd1d5}
   <div style="min-width:160px"><small>この端末の役割</small><select id="cr"><option value="host">本社／管理（送信）</option><option value="viewer">閲覧のみ（受信）</option></select></div></div>
   <div class="row"><button class="btn gold" id="cs">保存して接続</button><button class="btn" id="cp">今すぐ送信</button><button class="btn" id="cg">最新を受信</button></div></div>
  <div class="box"><h2>操作</h2>
-  <div class="row"><button class="btn gold" data-a="shuf">順番をランダム割当</button><button class="btn" data-a="seq">順番を連番に整える</button><button class="btn" data-a="clr" data-c="1">順番を未定に戻す</button><button class="btn" data-a="res" data-c="1">抽選結果をリセット</button><button class="btn" data-a="smp" data-c="1">サンプル30人に置き換え</button></div>
+  <div class="row"><button class="btn gold" data-a="shuf">順番をランダム割当</button><button class="btn" data-a="seq">順番を連番に整える</button><button class="btn pri" data-a="brad1">BRADを1番にして整える</button><button class="btn" data-a="clr" data-c="1">順番を未定に戻す</button><button class="btn" data-a="res" data-c="1">抽選結果をリセット</button><button class="btn" data-a="smp" data-c="1">サンプル30人に置き換え</button></div>
   <small style="color:var(--mu)">参加者を追加（1行1人「名前,持参番号」例：山田 太郎,赤-A）</small><textarea id="imp" rows="3"></textarea><button class="btn pri" id="add" style="margin-top:8px">追加</button></div>
  <div class="box"><h2>参加者（送り主の確認はここだけ）</h2>
   <div id="dup-warn" class="dup-warn"></div>
@@ -140,7 +140,8 @@ $('snd').onclick=()=>{snd=!snd;$('snd').textContent=snd?'🔊 音 ON':'🔇 音 
 const LK='xmas-lottery-slot-v1',CK='xmas-fb-cfg';
 let P=[],rev=0,CFG={},lastSpin=null,playedSpinTs=0,lastCheckinId=null,es=null,pt=null;
 try{CFG=JSON.parse(localStorage.getItem(CK)||'{}')}catch(e){}
-const sortP=()=>P.sort((a,b)=>(a.order||9999)-(b.order||9999)||a.id-b.id);
+const isBrad=p=>/brad/i.test(p.name||'');
+const sortP=()=>P.sort((a,b)=>(isBrad(b)-isBrad(a))||(a.order||9999)-(b.order||9999)||a.id-b.id);
 function sample(){const n='佐藤 健太,鈴木 美咲,高橋 翔太,田中 結衣,伊藤 大輝,渡辺 さくら,山本 蓮,中村 陽菜,小林 悠斗,加藤 凛,吉田 陸,山田 芽依,佐々木 樹,山口 紬,松本 湊,井上 莉子,木村 陽向,林 美月,斎藤 颯太,清水 葵,山崎 悠真,森 結菜,池田 暖,橋本 楓,阿部 蒼,石川 心春,山下 大和,中島 杏,石井 碧,小川 花音'.split(',');
  return n.map((name,i)=>({id:i+1,name,order:0,own:COLS[Math.floor(i/10)]+'-'+LETTERS[i%10],won:''}))}
 function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j&&j.p){P=j.p;rev=j.rev||0;return}}catch(e){}P=sample();rev=0}
@@ -305,14 +306,21 @@ $('ab').onclick=e=>{
  const mv=e.target.closest('[data-mv]');
  if(mv){sortP();const idx=P.findIndex(q=>q.id==mv.dataset.id),to=idx+parseInt(mv.dataset.mv,10);if(idx<0||to<0||to>=P.length)return;
   [P[idx],P[to]]=[P[to],P[idx]];P.forEach((p,i)=>p.order=i+1);persist();render();return}
- const b=e.target.closest('[data-del]');if(!b)return;if(b.dataset.ok){P=P.filter(q=>q.id!=b.dataset.del);persist();render()}else{b.dataset.ok=1;b.textContent='もう一度押す';setTimeout(()=>{b.dataset.ok='';b.textContent='削除'},3000)}};
-$('add').onclick=()=>{let id=P.reduce((m,p)=>Math.max(m,p.id),0);const add=[],dups=[];
- const exist=new Set(P.map(p=>(p.own||'').trim()));
- $('imp').value.split('\n').forEach(l=>{const [a,b]=l.split(/[,\t，、]/).map(s=>s&&s.trim());if(a&&b){if(exist.has(b))dups.push(b);exist.add(b);add.push({id:++id,name:a,order:0,own:b,won:''})}});
- if(!add.length)return toast('「名前,持参番号」の形式で入力してください');P.push(...add);persist();$('imp').value='';render();
- toast(dups.length?`⚠️ 追加しましたが重複あり：${dups.join(', ')}`:`${add.length}人を追加しました`)};
-const acts={shuf(){const o=P.map((_,i)=>i+1);for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}P.forEach((p,i)=>p.order=o[i])},
+ const b=e.target.closest('[data-del]');if(!b)return;
+ if(b.dataset.ok){P=P.filter(q=>q.id!=b.dataset.del);persist();render()}
+ else{b.dataset.ok=1;b.textContent='もう一度押す';setTimeout(()=>{b.dataset.ok='';b.textContent='削除'},3000)}};
+$('add').onclick=()=>{let id=P.reduce((m,p)=>Math.max(m,p.id),0);const add=[];
+ $('imp').value.split('\n').forEach(l=>{const [a,b]=l.split(/[,\t，、]/).map(s=>s&&s.trim());if(a&&b){if(P.some(q=>(q.own||'').trim()===b)||add.some(q=>q.own===b))toast(`⚠️ 持参番号「${b}」が重複しています`);add.push({id:++id,name:a,order:0,own:b,won:''})}});
+ if(!add.length)return toast('「名前,持参番号」の形式で入力してください');P.push(...add);persist();$('imp').value='';render();toast(`${add.length}人を追加しました`)};
+const acts={
+ shuf(){
+  const brads=P.filter(isBrad),others=P.filter(p=>!isBrad(p));
+  const o=others.map((_,i)=>i+1+brads.length);
+  for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}
+  brads.forEach((p,i)=>p.order=i+1);
+  others.forEach((p,i)=>p.order=o[i])},
  seq(){sortP();P.forEach((p,i)=>p.order=i+1)},
+ brad1(){sortP();const bi=P.findIndex(isBrad);if(bi>0){const [b]=P.splice(bi,1);P.unshift(b)}P.forEach((p,i)=>p.order=i+1)},
  clr(){P.forEach(p=>p.order=0)},
  res(){P.forEach(p=>p.won='');st='idle';res=null},
  smp(){P=sample();st='idle';res=null}};
