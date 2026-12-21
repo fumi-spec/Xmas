@@ -140,7 +140,13 @@ $('snd').onclick=()=>{snd=!snd;$('snd').textContent=snd?'🔊 音 ON':'🔇 音 
 const LK='xmas-lottery-slot-v1',CK='xmas-fb-cfg';
 let P=[],rev=0,CFG={},lastSpin=null,playedSpinTs=0,lastCheckinId=null,es=null,pt=null;
 try{CFG=JSON.parse(localStorage.getItem(CK)||'{}')}catch(e){}
-const sortP=()=>P.sort((a,b)=>(a.order||9999)-(b.order||9999)||a.id-b.id);
+const isBrad=p=>String(p&&p.name||'').trim().toUpperCase()==='BRAD';
+const sortP=()=>P.sort((a,b)=>{
+ const oa=a.order||9999,ob=b.order||9999;
+ if(oa!==ob)return oa-ob;
+ const ba=isBrad(a)?0:1,bb=isBrad(b)?0:1;
+ return ba-bb||a.id-b.id;
+});
 function sample(){const n='佐藤 健太,鈴木 美咲,高橋 翔太,田中 結衣,伊藤 大輝,渡辺 さくら,山本 蓮,中村 陽菜,小林 悠斗,加藤 凛,吉田 陸,山田 芽依,佐々木 樹,山口 紬,松本 湊,井上 莉子,木村 陽向,林 美月,斎藤 颯太,清水 葵,山崎 悠真,森 結菜,池田 暖,橋本 楓,阿部 蒼,石川 心春,山下 大和,中島 杏,石井 碧,小川 花音'.split(',');
  return n.map((name,i)=>({id:i+1,name,order:0,own:COLS[Math.floor(i/10)]+'-'+LETTERS[i%10],won:''}))}
 function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j&&j.p){P=j.p;rev=j.rev||0;return}}catch(e){}P=sample();rev=0}
