@@ -115,7 +115,7 @@ input.dup{border-color:var(--err);background:#ff5f6d22;color:#ffd1d5}
 </main>
 <nav id="nav"><button class="on" data-t="lot">抽選</button><button data-t="rec">受付</button><button data-t="lst">一覧</button><button data-t="adm">管理</button></nav>
 
-<div class="modal" id="m1"><div class="mb"><h3>当選プレゼント</h3><div class="n" id="m1n"></div><div class="gift g" id="m1g"></div><div class="from" id="m1f"></div><div class="tbar"><i id="m1t"></i></div><button class="btn gold" id="m1x" style="width:100%">閉じる</button></div></div>
+<div class="modal" id="m1"><div class="mb"><h3>当選プレゼント</h3><div class="n" id="m1n"></div><div class="gift g" id="m1g"></div><div class="tbar"><i id="m1t"></i></div><button class="btn gold" id="m1x" style="width:100%">閉じる</button></div></div>
 <div class="modal" id="m2"><div class="mb"><h3>順番が決まりました</h3><div class="n" id="m2n"></div>
  <div class="card-scene"><div class="playing-card" id="pcard"><div class="card-face card-back">🎄</div><div class="card-face card-front"><div class="num" id="m2o">1</div><div class="lbl">番目</div></div></div></div>
  <div style="display:flex;gap:10px"><button class="btn" id="m2undo" style="flex:1;white-space:nowrap">取り消す</button><button class="btn pri" id="m2x" style="flex:1;white-space:nowrap">OK</button></div></div></div>
@@ -293,9 +293,7 @@ function spin(){if(st!=='idle')return;const d=cur();if(!d)return;
  lastSpin=o;playedSpinTs=ts;if(online()&&CFG.role!=='viewer')push();startSpinAnim(o)}
 const playRemote=o=>{if(o&&o.col&&o.let)startSpinAnim(o)};
 function finish(){const p=P.find(q=>q.id===res.id);if(p&&p.won!==res.code){p.won=res.code;persist()}
- const gv=P.find(q=>q.own===res.code);
  $('m1n').textContent=`${res.name} さん`;const g=$('m1g');g.textContent=res.code;const m=CM[res.col]||CM['金'];g.style.background=m[0];g.style.color=m[2];
- $('m1f').textContent=gv?`🎁 ${gv.name} さんからのプレゼント`:'';
  const tb=$('m1t');tb.style.animation='none';void tb.offsetWidth;tb.style.animation='';
  $('m1').classList.add('on');clearTimeout(autoT);autoT=setTimeout(next,AUTO);
  st='done';say(`${res.name} さん → ${res.code}`);render()}
@@ -332,8 +330,8 @@ function render(){sortP();const tot=P.length,dn=P.filter(p=>p.won).length,rem=gi
  $('nm').textContent=d?`${d.name} さん`:(tot?'全員終了しました':'管理タブで登録');
  $('go').disabled=!d||st!=='idle';canPull=!!d&&st==='idle';
  // left area: who gave to whom (newest first) + upcoming queue
- const done=P.filter(p=>p.won).sort((a,b)=>(b.order||0)-(a.order||0));
- $('feed').innerHTML=done.length?done.map((p,i)=>{const gv=P.find(q=>q.own===p.won);return `<li class="${i===0?'new':''}"><div class="rt"><span class="gv">${esc(gv?gv.name:'？')}</span><i>➜</i><span class="wn">${esc(p.name)}</span></div><div class="sb">${chip(p.won)}<small>${p.order||'-'}番目の抽選</small></div></li>`}).join(''):'<li class="empty">抽選が始まると、ここに「送り主 ➜ 当選者」が並びます</li>';
+ const wonAll=P.filter(p=>p.won).sort((a,b)=>(b.order||0)-(a.order||0)),finished=!n&&st==='idle',hideId=(st==='spin'||st==='stop'||finished||!wonAll.length)?null:wonAll[0].id,done=wonAll.filter(p=>p.id!==hideId);
+ $('feed').innerHTML=done.length?done.map((p,i)=>{const gv=P.find(q=>q.own===p.won);return `<li class="${i===0?'new':''}"><div class="rt"><span class="gv">${gv?esc(gv.name)+' さん':'？'}</span><i>➜</i><span class="wn">${esc(p.name)} さん</span></div><div class="sb">${chip(p.won)}<small>${p.order||'-'}番目の抽選</small></div></li>`}).join(''):'<li class="empty">次のスロットが回ると、前の方の「送り主 ➜ 当選者」がここに出ます</li>';
  $('q').innerHTML=P.filter(p=>!p.won).slice(0,6).map((p,i)=>`<li class="${i===0&&st!=='done'?'now':''}"><span>${p.order||'-'}</span>${esc(p.name)} さん</li>`).join('')||'<li style="list-style:none;color:var(--mu);font-size:.85rem">全員終了</li>';
  const un=P.filter(p=>!p.order);$('rc').textContent=`未受付：${un.length}人`;
  $('pp').innerHTML=un.length?un.map(p=>`<button data-id="${p.id}">${esc(p.name)} さん<br><small style="color:var(--gold)">タップして引く</small></button>`).join(''):'<p style="color:var(--mu)">全員の順番が決まっています。</p>';
