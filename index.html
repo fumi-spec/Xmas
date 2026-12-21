@@ -70,6 +70,8 @@ input.dup{border-color:var(--err);background:#ff5f6d22;color:#ffd1d5}
 .mb{background:var(--pn);border:2px solid var(--gold);border-radius:20px;padding:28px 22px;max-width:420px;width:100%;text-align:center}
 .mb h3{color:var(--gold);font-size:1rem}.mb .n{font-size:1.8rem;font-weight:800;margin:8px 0}.mb .g{font-size:2.8rem;padding:10px 36px;margin:6px 0 14px}
 .mb .from{color:var(--gb);font-weight:700;margin-bottom:14px;font-size:1.05rem}
+.own-info{margin:0 auto 18px;padding:10px 14px;background:#ffffff0a;border:1px solid var(--ln);border-radius:12px;font-size:.92rem;color:var(--mu);display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.own-info .gift{font-size:1.15rem;padding:3px 14px}
 .tbar{height:6px;border-radius:9px;background:#ffffff22;margin:26px auto 0;width:min(420px,60%);overflow:hidden;position:relative}
 .tbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--pu),var(--gold));transform-origin:left;animation:shrink 5s linear forwards}
 @keyframes shrink{to{transform:scaleX(0)}}
@@ -148,6 +150,7 @@ body.prem-mode .hero{border-color:#fff;background:linear-gradient(90deg,#ff5f6d,
 <div class="modal" id="m1"><div class="m1w"><div class="m1fx" id="m1fx"></div><div class="bigcode" id="m1g"></div><div class="tbar"><i id="m1t"></i></div></div></div>
 <div class="modal" id="m2"><div class="mb"><h3>順番が決まりました</h3><div class="n" id="m2n"></div>
  <div class="card-scene"><div class="playing-card" id="pcard"><div class="card-face card-back">🎄</div><div class="card-face card-front"><div class="num" id="m2o">1</div><div class="lbl">番目</div></div></div></div>
+ <div class="own-info"><span>あなたのプレゼント番号</span><span id="m2own"></span></div>
  <div style="display:flex;gap:10px"><button class="btn" id="m2undo" style="flex:1;white-space:nowrap">取り消す</button><button class="btn pri" id="m2x" style="flex:1;white-space:nowrap">OK</button></div></div></div>
 <div id="toast"></div>
 
@@ -479,6 +482,7 @@ $('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.qu
 $('pp').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=P.find(q=>q.id==b.dataset.id);if(!p||p.order)return;
  const used=new Set(P.map(q=>q.order).filter(Boolean)),av=[];for(let i=1;i<=P.length;i++)if(!used.has(i))av.push(i);if(!av.length)return;
  p.order=av[Math.floor(Math.random()*av.length)];lastCheckinId=p.id;persist();sFlip();$('m2n').textContent=`${p.name} さん`;$('m2o').textContent=p.order;
+ $('m2own').innerHTML=p.own?chip(p.own):'未設定';
  const c=$('pcard');c.classList.remove('flipped');$('m2').classList.add('on');setTimeout(()=>{c.classList.add('flipped');sChime()},80);render()};
 $('m2x').onclick=()=>{$('m2').classList.remove('on');lastCheckinId=null};
 $('m2undo').onclick=()=>{if(lastCheckinId!=null){const p=P.find(q=>q.id===lastCheckinId);if(p){p.order=0;persist();toast(`${p.name} さんの受付を取り消しました`)}lastCheckinId=null}$('m2').classList.remove('on');render()};
