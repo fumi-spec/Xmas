@@ -5,7 +5,7 @@
 <style>
 :root{--bg:#0b1714;--pn:#132621;--ln:#2c4a42;--tx:#f6f0df;--mu:#9bb3a8;--gold:#f0c24b;--gb:#fff2a6;--pu:#8b5cf6;--pl:#c4a5ff;--err:#ff5f6d;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{font-family:"Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;background:radial-gradient(circle at 50% 0,#2d1d57,#11211d 55%,#060d0b);color:var(--tx);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+body{font-family:"Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;background:radial-gradient(circle at 50% 0,#2d1d57,#11211d 55%,#060d0b);color:var(--tx);height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 button,input,textarea,select{font:inherit;color:inherit}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 18px;border-bottom:2px solid var(--pu);background:#0f1523e6}
 .top h1{font-size:1.05rem;font-weight:800;letter-spacing:.06em;color:var(--gb)}
@@ -141,7 +141,11 @@ body.prem-mode .hero{border-color:#fff;background:linear-gradient(90deg,#ff5f6d,
   <p style="color:var(--mu);font-size:.85rem">空欄のままならこの端末だけで動きます。データベースURL（<code>https://xxxx.firebasedatabase.app/</code>）を入れると本社・支社でリアルタイム同期します。</p>
   <div class="row"><div style="flex:2;min-width:220px"><small>Firebase Database URL</small><input id="cb" placeholder="https://xxxx-default-rtdb.asia-southeast1.firebasedatabase.app/"></div>
   <div style="min-width:160px"><small>この端末の役割</small><select id="cr"><option value="host">本社／管理（送信）</option><option value="viewer">閲覧のみ（受信）</option></select></div></div>
-  <div class="row"><button class="btn gold" id="cs">保存して接続</button><button class="btn" id="cp">今すぐ送信</button><button class="btn" id="cg">最新を受信</button></div></div>
+  <div class="row"><button class="btn gold" id="cs">保存して接続</button><button class="btn" id="cp">今すぐ送信</button><button class="btn" id="cg">最新を受信</button></div>
+  <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--ln)">
+   <small style="color:var(--gold);font-weight:700">📱 iPad用・受付直行リンク（Firebase URL込み）</small>
+   <div class="row" style="margin:6px 0 0"><input id="rec-link" readonly style="flex:1;min-width:220px;font-size:.82rem"><button class="btn pri sm" id="copy-rec-link">コピー</button></div>
+  </div></div>
  <div class="box"><h2>操作</h2>
   <div class="row"><button class="btn gold" data-a="shuf">順番をランダム割当</button><button class="btn" data-a="seq">順番を連番に整える</button><button class="btn" data-a="clr" data-c="1">順番を未定に戻す</button><button class="btn" data-a="res" data-c="1">抽選結果をリセット</button><button class="btn" data-a="smp" data-c="1">サンプル30人に置き換え</button></div>
   <small style="color:var(--mu)">参加者を追加（1行1人「名前,持参番号」例：山田 太郎,赤-A）</small><textarea id="imp" rows="3"></textarea><button class="btn pri" id="add" style="margin-top:8px">追加</button></div>
@@ -594,8 +598,47 @@ const acts={
 document.querySelectorAll('[data-a]').forEach(b=>{const lab=b.textContent;b.onclick=()=>{
  if(b.dataset.c&&!b.dataset.ok){b.dataset.ok=1;b.textContent='もう一度押して実行';clearTimeout(b._t);b._t=setTimeout(()=>{b.dataset.ok='';b.textContent=lab},3000);return}
  clearTimeout(b._t);b.dataset.ok='';b.textContent=lab;acts[b.dataset.a]();persist();render();say(idleMsg())}});
+function openTab(t){
+ if(!$(t)||!document.querySelector(`nav button[data-t="${t}"]`))return;
+ document.querySelectorAll('nav button,.panel').forEach(el=>el.classList.remove('on'));
+ document.querySelector(`nav button[data-t="${t}"]`).classList.add('on');
+ $(t).classList.add('on');
+ if(t==='lot')setTimeout(fit,0);
+ render();
+}
+function updateRecLink(){
+ const base=location.href.split(/[?#]/)[0];
+ const u=new URLSearchParams();
+ u.set('tab','rec');
+ const fb=($('cb').value||CFG.url||'').trim();
+ if(fb){u.set('fb',fb);u.set('role','host')}
+ if($('rec-link'))$('rec-link').value=`${base}?${u.toString()}`;
+}
+if($('copy-rec-link'))$('copy-rec-link').onclick=()=>{
+ const el=$('rec-link');
+ el.select();el.setSelectionRange(0,99999);
+ try{document.execCommand('copy');toast('受付直行リンクをコピーしました')}catch(e){toast('リンクを長押ししてコピーしてください')}
+};
+function applyUrlParams(){
+ try{
+  const p=new URLSearchParams(location.search);
+  const fb=p.get('fb');
+  const role=p.get('role');
+  if(fb){
+   CFG={url:fb.trim(),role:role==='viewer'?'viewer':'host'};
+   localStorage.setItem(CK,JSON.stringify(CFG));
+  }else if(role==='viewer'||role==='host'){
+   CFG.role=role;
+   localStorage.setItem(CK,JSON.stringify(CFG));
+  }
+  const tab=p.get('tab');
+  if(tab)setTimeout(()=>openTab(tab),0);
+ }catch(e){}
+}
+applyUrlParams();
 $('cb').value=CFG.url||'';$('cr').value=CFG.role||'host';
-$('cs').onclick=()=>{CFG={url:$('cb').value.trim(),role:$('cr').value};localStorage.setItem(CK,JSON.stringify(CFG));statusText();if(online()){pull();startStream()}else stopStream();toast('保存しました')};
+updateRecLink();
+$('cs').onclick=()=>{CFG={url:$('cb').value.trim(),role:$('cr').value};localStorage.setItem(CK,JSON.stringify(CFG));updateRecLink();statusText();if(online()){pull();startStream()}else stopStream();toast('保存しました')};
 $('cp').onclick=()=>{if(!online())return toast('Firebase Database URL を入力してください');rev=Date.now();push();toast('最新データを送信しました')};
 $('cg').onclick=async()=>{if(!online())return toast('Firebase Database URL を入力してください');await pull();toast('最新データを受信しました')};
 
